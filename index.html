@@ -260,6 +260,28 @@
     .toggle.on { background:var(--gold); border-color:var(--gold); }
     .toggle::after { content:''; width:20px; height:20px; background:var(--text); border-radius:50%; position:absolute; top:2px; left:2px; transition:left 0.2s; }
     .toggle.on::after { left:22px; background:var(--bg); }
+
+    /* ══ SKIN DE NOËL (actif du 1er au 31 décembre, sauf si l'admin le coupe) ══ */
+    body.xmas .card { position:relative; }
+    body.xmas .card::after {
+      content:''; position:absolute; top:-8px; right:12px; width:34px; height:20px; pointer-events:none; z-index:2;
+      background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 20'%3E%3Cpath d='M4 8 Q10 2 16 7 Q22 2 28 8' fill='none' stroke='%2315803d' stroke-width='2'/%3E%3Ccircle cx='11' cy='11' r='6' fill='%23ef4444'/%3E%3Crect x='9' y='3' width='4' height='3' rx='1' fill='%23e8c14a'/%3E%3Ccircle cx='9' cy='9' r='1.5' fill='%23fff' fill-opacity='.7'/%3E%3Ccircle cx='24' cy='12' r='5' fill='%23e8c14a'/%3E%3Crect x='22' y='5' width='4' height='3' rx='1' fill='%23e8c14a'/%3E%3Ccircle cx='22.3' cy='10.3' r='1.25' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E");
+    }
+    body.xmas .card:nth-child(even)::after {
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 20'%3E%3Cpath d='M4 8 Q10 2 16 7 Q22 2 28 8' fill='none' stroke='%2315803d' stroke-width='2'/%3E%3Ccircle cx='11' cy='11' r='6' fill='%2322c55e'/%3E%3Crect x='9' y='3' width='4' height='3' rx='1' fill='%23e8c14a'/%3E%3Ccircle cx='9' cy='9' r='1.5' fill='%23fff' fill-opacity='.7'/%3E%3Ccircle cx='24' cy='12' r='5' fill='%233b82f6'/%3E%3Crect x='22' y='5' width='4' height='3' rx='1' fill='%23e8c14a'/%3E%3Ccircle cx='22.3' cy='10.3' r='1.25' fill='%23fff' fill-opacity='.7'/%3E%3C/svg%3E");
+    }
+    body.xmas .main { padding-bottom:calc(var(--nav-h, 64px) + 96px); }
+    #xmas-snow, #xmas-decor { display:none; }
+    body.xmas #xmas-snow { display:block; position:fixed; inset:0; pointer-events:none; z-index:90; overflow:hidden; }
+    body.xmas #xmas-decor { display:block; position:fixed; left:50%; transform:translateX(-50%); width:100%; max-width:480px; bottom:var(--nav-h, 64px); height:76px; pointer-events:none; z-index:95; }
+    #xmas-decor svg { width:100%; height:100%; display:block; }
+    .xmas-flake { position:absolute; top:-10px; border-radius:50%; background:#ffffff; animation:xmasFall linear infinite; }
+    body.theme-light .xmas-flake { background:#9fb3c8; }
+    @keyframes xmasFall { to { transform:translate(14px, 110vh); } }
+    @media (prefers-reduced-motion: reduce) { body.xmas #xmas-snow { display:none; } }
+    .xmas-photo-seg { display:inline-flex; background:var(--bg3); border:0.5px solid var(--border2); border-radius:99px; padding:3px; margin-top:10px; }
+    .xmas-photo-seg button { border:none; background:none; color:var(--text2); border-radius:99px; padding:6px 14px; font-size:12px; font-weight:700; cursor:pointer; }
+    .xmas-photo-seg button.on { background:var(--gold); color:var(--bg); }
   </style>
 </head>
 <body>
@@ -370,9 +392,11 @@
     <div class="plan-tabs">
       <button id="btn-general" class="plan-tab active" onclick="switchPlanning('general')">Général</button>
       <button id="btn-indiv" class="plan-tab" onclick="switchPlanning('indiv')">Individuel</button>
+      <button id="btn-futur" class="plan-tab" onclick="switchPlanning('futur')" style="display:none">Planning futur</button>
     </div>
     <div id="planning-general"></div>
     <div id="planning-indiv" style="display:none"></div>
+    <div id="planning-futur" style="display:none"></div>
   </div>
 
   <div class="screen" id="screen-players">
@@ -526,6 +550,10 @@
         <div><div class="tgl-lbl">Suspendre les notifications</div><div class="tgl-sub" id="admin-pause-sub">Pour tout le monde (ex: vacances)</div></div>
         <button class="toggle" id="admin-pause-toggle"></button>
       </div>
+      <div class="toggle-row" style="cursor:pointer" onclick="adminToggleXmasSkin()">
+        <div><div class="tgl-lbl">🎄 Skin de Noël</div><div class="tgl-sub" id="admin-xmas-sub">Automatique du 1er au 31 décembre</div></div>
+        <button class="toggle" id="admin-xmas-toggle"></button>
+      </div>
       <div class="toggle-row" style="cursor:pointer" onclick="adminTriggerNotify()">
         <div><div class="tgl-lbl">📣 Envoyer le sondage</div><div class="tgl-sub" id="admin-notify-sub">Notif hebdo à tous les joueurs</div></div>
         <span style="color:var(--gold);font-size:18px">›</span>
@@ -634,6 +662,8 @@
   </div>
 </div>
 
+<div id="xmas-snow" aria-hidden="true"></div>
+<div id="xmas-decor" aria-hidden="true"></div>
 <nav class="bottom-nav">
   <button class="nav-btn active" onclick="showScreen('home',this)"><span class="nav-icon">🏠</span>Accueil<div class="nav-ind"></div></button>
   <button class="nav-btn" onclick="showScreen('planning',this)"><span class="nav-icon">📅</span>Planning<div class="nav-ind"></div></button>
@@ -761,7 +791,7 @@
 // IMPORTANT : mets aussi à jour CACHE_NAME dans public/sw.js avec la même
 // valeur — ça force le service worker à jeter l'ancien cache et à recharger
 // la nouvelle version chez tout le monde.
-var APP_VERSION = '1.1.101126';
+var APP_VERSION = '1.1.071226';
 document.addEventListener('DOMContentLoaded', function() {
   var vEl = document.getElementById('app-version-badge');
   if (vEl) vEl.textContent = 'Version ' + APP_VERSION;
@@ -914,7 +944,7 @@ const DEFAULT_CLUBS = {};
 
 var pdata = {};
 PLAYERS.forEach(function(p) {
-  pdata[p.id] = {surnoms:'', ddn:'', pied:'Droit', club:DEFAULT_CLUBS[p.id]||'', disponibilites:'', photo:'', bio:''};
+  pdata[p.id] = {surnoms:'', ddn:'', pied:'Droit', club:DEFAULT_CLUBS[p.id]||'', disponibilites:'', dispo2027:'', photo:'', bio:''};
 });
 
 // Les fiches joueurs (infos + photo) sont synchronisees via Firebase afin de
@@ -930,6 +960,7 @@ function loadPlayerProfiles() {
         pdata[pid].pied = entry.pied || 'Droit';
         pdata[pid].club = entry.club || '';
         pdata[pid].disponibilites = entry.disponibilites || '';
+        pdata[pid].dispo2027 = entry.dispo2027 || '';
         pdata[pid].photo = entry.photo || '';
         pdata[pid].bio = entry.bio || '';
       }
@@ -941,6 +972,9 @@ loadPlayerProfiles();
 setInterval(function() {
   if (typeof renderHome === 'function') renderHome();
 }, 5 * 60 * 1000);
+
+// Choix proposés pour la 2e partie de saison (janvier → juin 2027), fiche joueur et Planning futur.
+var DISPO_2027_CHOICES = ['1 mardi sur 4', '2 mardis sur 4', '3 mardis sur 4', '4 mardis sur 4 (tous les mardis)', 'Planning perso (voir avec Arnaud)'];
 
 // ══ PLANNING FIXE (saison Septembre-Décembre 2026) ══
 var FIXED_PLANNING = {
@@ -1420,7 +1454,9 @@ function extFieldChoiceReset(slotIndex) {
 // ══ BADGES JOUEURS (logo à la place des initiales) ══
 // Calculés automatiquement d'après l'historique des matchs (equipesHistory) :
 //  - coupe : meilleur taux de victoires (victoires / matchs joués), parmi les joueurs qui ont joué
-//    au moins la moitié des matchs joués par le groupe (arrondi à l'entier inférieur : 9 matchs -> 4, 10 -> 5)
+//    au moins la moitié des matchs joués par le groupe (arrondi à l'entier inférieur : 9 matchs -> 4, 10 -> 5).
+//    Attribuée seulement à partir du 3e match de l'historique, et jamais aux gardiens
+//    (ils sont aussi exclus du calcul du meilleur taux).
 //  - flammes : 2 à 5 victoires d'affilée (une flamme par victoire, 5 maximum)
 //  - chat noir : 3 défaites d'affilée (ou plus)
 // Un seul logo par joueur, par ordre de priorité : coupe, flammes, chat noir.
@@ -1429,7 +1465,32 @@ function extFieldChoiceReset(slotIndex) {
 var playerBadges = {};      // id (string) -> { kind:'cup'|'flames'|'cat', n }
 var badgeListenerStarted = false;
 
-function computePlayerBadgesFrom(hist, validIds) {
+// Badges portés depuis le début (fiche joueur) : on rejoue l'historique match par match,
+// et pour chaque semaine on compte le badge qui était affiché à côté du joueur.
+// Clés : 'cup', 'flames2' … 'flames5', 'cat'.
+var playerBadgeWeeks = {};  // id (string) -> { cup: n, flames2: n, …, cat: n }
+var badgeWeeksReady = false;
+var ficheBadgesId = null;   // joueur dont la fiche est ouverte
+
+function computePlayerBadgeWeeks(hist, validIds, keeperIds) {
+  var played = hist.filter(function(m){
+    return m && m.teamA && m.teamB && typeof m.scoreA === 'number' && typeof m.scoreB === 'number';
+  }).sort(function(a, b){
+    return new Date(a.date || 0).getTime() - new Date(b.date || 0).getTime(); // du plus ancien au plus récent
+  });
+  var out = {};
+  for (var k = 1; k <= played.length; k++) {
+    var b = computePlayerBadgesFrom(played.slice(0, k), validIds, keeperIds);
+    Object.keys(b).forEach(function(id){
+      var key = b[id].kind === 'flames' ? 'flames' + b[id].n : b[id].kind;
+      var c = out[id] || (out[id] = {});
+      c[key] = (c[key] || 0) + 1;
+    });
+  }
+  return out;
+}
+
+function computePlayerBadgesFrom(hist, validIds, keeperIds) {
   var played = hist.filter(function(m){
     return m && m.teamA && m.teamB && typeof m.scoreA === 'number' && typeof m.scoreB === 'number';
   }).sort(function(a, b){
@@ -1455,14 +1516,16 @@ function computePlayerBadgesFrom(hist, validIds) {
   });
   // Meilleur taux de victoires (ex æquo : tous l'ont). Seuil : la moitié des matchs joués, arrondie à l'inférieur.
   var minPlayed = Math.max(1, Math.floor(played.length / 2));
+  var cupOpen = played.length >= 3;   // pas de coupe avant le 3e match
   var best = -1;
   Object.keys(st).forEach(function(id){
+    if (keeperIds && keeperIds[id]) return; // gardiens : jamais la coupe
     if (st[id].played >= minPlayed) best = Math.max(best, st[id].wins / st[id].played);
   });
   var out = {};
   Object.keys(st).forEach(function(id){
     var s = st[id];
-    if (best >= 0 && s.played >= minPlayed && Math.abs(s.wins / s.played - best) < 1e-9) out[id] = { kind: 'cup', n: 0 };
+    if (cupOpen && !(keeperIds && keeperIds[id]) && best >= 0 && s.played >= minPlayed && Math.abs(s.wins / s.played - best) < 1e-9) out[id] = { kind: 'cup', n: 0 };
     else if (s.sw >= 2) out[id] = { kind: 'flames', n: Math.min(s.sw, 5) };
     else if (s.sl >= 3) out[id] = { kind: 'cat', n: 0 };
   });
@@ -1475,10 +1538,16 @@ function startBadgeListener() {
   db.ref('equipesHistory').on('value', function(snap) {
     var v = snap.val() || {};
     var hist = Object.keys(v).map(function(k){ return v[k]; });
-    var valid = {};
-    PLAYERS.forEach(function(p){ valid[String(p.id)] = true; });
-    playerBadges = computePlayerBadgesFrom(hist, valid);
+    var valid = {}, keepers = {};
+    PLAYERS.forEach(function(p){
+      valid[String(p.id)] = true;
+      if (p.role === 'gardien') keepers[String(p.id)] = true;
+    });
+    playerBadges = computePlayerBadgesFrom(hist, valid, keepers);
+    playerBadgeWeeks = computePlayerBadgeWeeks(hist, valid, keepers);
+    badgeWeeksReady = true;
     if (typeof renderHome === 'function') renderHome();
+    if (typeof renderFicheBadges === 'function') renderFicheBadges();
   }, function(err) { console.error('Firebase (badges) :', err); });
 }
 
@@ -1520,6 +1589,36 @@ function badgeAvatarHtml(b, color) {
   return '<div class="avatar" style="background:none;padding:0;">'
     + '<svg width="38" height="38" viewBox="0 0 38 38" role="img" aria-label="' + label + '" style="display:block">'
     + '<circle cx="19" cy="19" r="17.5" fill="' + fill + '" stroke="' + color + '" stroke-width="3"/>' + inner + '</svg></div>';
+}
+
+// Section « Mes badges » de la fiche joueur (onglet Effectif).
+// Ordre : coupe, 2 à 5 flammes, chat noir. Les badges jamais portés ne sont pas affichés.
+function renderFicheBadges() {
+  var el = document.getElementById('f-badges');
+  if (!el || ficheBadgesId === null) return;
+  var p = PLAYERS.find(function(x){ return x.id === ficheBadgesId; });
+  if (!p) return;
+  if (!badgeWeeksReady) { el.innerHTML = '<div class="tgl-sub" style="text-align:center;">Chargement…</div>'; return; }
+  var c = playerBadgeWeeks[String(p.id)] || {};
+  var order = [
+    { key: 'cup', b: { kind: 'cup', n: 0 } },
+    { key: 'flames2', b: { kind: 'flames', n: 2 } },
+    { key: 'flames3', b: { kind: 'flames', n: 3 } },
+    { key: 'flames4', b: { kind: 'flames', n: 4 } },
+    { key: 'flames5', b: { kind: 'flames', n: 5 } },
+    { key: 'cat', b: { kind: 'cat', n: 0 } }
+  ];
+  var color = p.color || 'var(--gold)';
+  var items = order.filter(function(o){ return c[o.key] > 0; }).map(function(o){
+    var svg = badgeAvatarHtml(o.b, color)
+      .replace('class="avatar" style="background:none;padding:0;"', 'class="avatar" style="background:none;padding:0;width:48px;height:48px;margin:0 auto;"')
+      .replace('width="38" height="38"', 'width="48" height="48"');
+    return '<div style="text-align:center;">' + svg
+      + '<div style="font-size:16px;font-weight:800;color:var(--gold);margin-top:6px;">×' + c[o.key] + '</div></div>';
+  });
+  el.innerHTML = items.length
+    ? '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;">' + items.join('') + '</div>'
+    : '<div class="tgl-sub" style="text-align:center;">Aucun badge pour le moment</div>';
 }
 
 function renderHome() {
@@ -1843,15 +1942,84 @@ function confirmTestNotifManually() {
 
 // ══ PLANNING ══
 function switchPlanning(mode) {
+  if (mode === 'futur' && !canSeePlanningFutur()) mode = 'general';
+  updatePlanningFuturTab();
   document.getElementById('planning-general').style.display = mode==='general' ? 'block' : 'none';
   document.getElementById('planning-indiv').style.display   = mode==='indiv'   ? 'block' : 'none';
+  document.getElementById('planning-futur').style.display   = mode==='futur'   ? 'block' : 'none';
   document.getElementById('btn-general').classList.toggle('active', mode==='general');
   document.getElementById('btn-indiv').classList.toggle('active',   mode==='indiv');
+  document.getElementById('btn-futur').classList.toggle('active',   mode==='futur');
   if (mode==='general') renderPlanningGeneral();
+  else if (mode==='futur') renderPlanningFutur();
   else renderPlanningIndiv();
 }
 
-function renderPlanning() { renderPlanningGeneral(); }
+function renderPlanning() {
+  updatePlanningFuturTab();
+  var futurOn = document.getElementById('btn-futur') && document.getElementById('btn-futur').classList.contains('active');
+  if (futurOn && !canSeePlanningFutur()) { switchPlanning('general'); return; }
+  renderPlanningGeneral();
+}
+
+// ══ PLANNING FUTUR (admin et Arnaud uniquement) ══
+// Récapitulatif des disponibilités 2e partie de saison (janvier → juin 2027),
+// lues dans les fiches joueurs (playerProfiles/{id}/dispo2027).
+function canSeePlanningFutur() {
+  return !!(currentUser && currentUser.isAdmin);
+}
+function updatePlanningFuturTab() {
+  var b = document.getElementById('btn-futur');
+  if (b) b.style.display = canSeePlanningFutur() ? '' : 'none';
+}
+function renderPlanningFutur() {
+  var el = document.getElementById('planning-futur');
+  if (!el) return;
+  if (!canSeePlanningFutur()) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="card" style="text-align:center;color:var(--text2);font-size:13px;padding:20px;">Chargement…</div>';
+  db.ref('playerProfiles').once('value').then(function(snap) {
+    var saved = snap.val() || {};
+    Object.keys(saved).forEach(function(pid){
+      if (pdata[pid]) pdata[pid].dispo2027 = (saved[pid] && saved[pid].dispo2027) || '';
+    });
+    drawPlanningFutur();
+  }).catch(function(err) {
+    console.error('Planning futur :', err);
+    drawPlanningFutur();
+  });
+}
+function drawPlanningFutur() {
+  var el = document.getElementById('planning-futur');
+  if (!el) return;
+  var field = PLAYERS.filter(function(p){ return p.role !== 'gardien'; });
+  var goals = PLAYERS.filter(function(p){ return p.role === 'gardien'; });
+  var roster = field.concat(goals);
+  var counts = DISPO_2027_CHOICES.map(function(){ return 0; });
+  var answered = 0;
+  roster.forEach(function(p){
+    var v = (pdata[p.id] && pdata[p.id].dispo2027) || '';
+    var i = DISPO_2027_CHOICES.indexOf(v);
+    if (i >= 0) { counts[i]++; answered++; }
+  });
+  var short = ['1/4', '2/4', '3/4', '4/4', 'Perso'];
+  var tiles = '<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:12px;text-align:center;">'
+    + short.map(function(lbl, i){
+        return '<div style="background:var(--bg3);border-radius:var(--r-md);padding:7px 0;">'
+          + '<div style="font-size:17px;font-weight:800;color:var(--text);">' + counts[i] + '</div>'
+          + '<div style="font-size:11px;color:var(--text2);">' + lbl + '</div></div>';
+      }).join('') + '</div>';
+  var rows = roster.map(function(p){
+    var v = (pdata[p.id] && pdata[p.id].dispo2027) || '';
+    var label = v ? v.replace(' (voir avec Arnaud)', '') : 'Non rempli';
+    return '<div class="toggle-row" style="cursor:pointer" onclick="openFiche(' + p.id + ')">'
+      + '<div class="tgl-lbl">' + formatName(p.prenom, p.nom) + (p.role === 'gardien' ? ' <span style="color:var(--text3);font-weight:500;">(G)</span>' : '') + '</div>'
+      + '<span style="font-size:12px;font-weight:600;text-align:right;color:' + (v ? 'var(--text)' : 'var(--text3)') + ';' + (v ? '' : 'font-style:italic;') + '">' + label + '</span></div>';
+  }).join('');
+  el.innerHTML = '<div class="card">'
+    + '<div class="card-lbl" style="margin-bottom:2px;">Disponibilités 2e partie de saison</div>'
+    + '<div style="font-size:12px;color:var(--text2);margin-bottom:12px;">Janvier 2027 à Juin 2027 · ' + answered + '/' + roster.length + ' réponses</div>'
+    + tiles + rows + '</div>';
+}
 
 function renderPlanningGeneral() {
   var nextIdx = getNextMatchIndex();
@@ -2127,11 +2295,13 @@ function openFiche(id) {
     + photoInput
     + '<div class="fiche-name">'+formatName(p.prenom,p.nom)+'</div>'
     + '<div class="fiche-role">'+(isGoal?'Gardien':'Joueur')+'</div>'
+    + '<div id="fiche-xmas-seg"></div>'
     + '<div style="margin-top:10px;">'
     + '<button onclick="openBio('+id+')" style="background:var(--bg3);border:0.5px solid var(--border2);color:var(--gold);border-radius:var(--r-md);padding:7px 18px;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:0.5px;">📖 Biographie</button>'
     + '</div>'
     + photoRemove
     + '</div>';
+  ficheShowXmas = true; // à l'ouverture d'une fiche : photo de Noël en priorité
   renderFicheAvatar(id);
 
   function ficheField(lbl, val, placeholder) {
@@ -2166,8 +2336,18 @@ function openFiche(id) {
     : '<div class="fiche-field"><div class="fiche-lbl">Club favori</div><div style="font-size:14px;font-weight:500;color:'+(club?'var(--text)':'var(--text3)')+';">'+(club||'—')+'</div></div>';
 
   var dispoHtml = canEditProfil
-    ? '<div class="fiche-field"><div class="fiche-lbl">Disponibilités</div><input class="fiche-input" type="text" id="f-dispo" value="'+dispo+'" placeholder="Tous les mardis..." /></div>'
-    : '<div class="fiche-field"><div class="fiche-lbl">Disponibilités</div><div style="font-size:14px;font-weight:500;color:'+(dispo?'var(--text)':'var(--text3)')+';">'+(dispo||'—')+'</div></div>';
+    ? '<div class="fiche-field"><div class="fiche-lbl">Disponibilités septembre à décembre 2026</div><input class="fiche-input" type="text" id="f-dispo" value="'+dispo+'" placeholder="Tous les mardis..." /></div>'
+    : '<div class="fiche-field"><div class="fiche-lbl">Disponibilités septembre à décembre 2026</div><div style="font-size:14px;font-weight:500;color:'+(dispo?'var(--text)':'var(--text3)')+';">'+(dispo||'—')+'</div></div>';
+
+  // Disponibilités 2e partie de saison (janvier → juin 2027) : choix facultatif
+  var d27 = d.dispo2027 || '';
+  var d27Lbl = '<div class="fiche-lbl" style="color:var(--gold);line-height:1.5;">Disponibilités 2e partie de saison<br>Janvier 2027 à Juin 2027</div>';
+  var dispo27Html = canEditProfil
+    ? '<div class="fiche-field">' + d27Lbl + '<select class="fiche-select" id="f-dispo2027">'
+        + '<option value=""' + (d27 ? '' : ' selected') + '>— Choisir —</option>'
+        + DISPO_2027_CHOICES.map(function(v){ return '<option' + (d27 === v ? ' selected' : '') + '>' + v + '</option>'; }).join('')
+        + '</select></div>'
+    : '<div class="fiche-field">' + d27Lbl + '<div style="font-size:14px;font-weight:500;color:' + (d27 ? 'var(--text)' : 'var(--text3)') + ';">' + (d27 || '—') + '</div></div>';
 
   var saveBtn = canEditProfil
     ? '<button class="save-btn" onclick="saveAndClose('+id+')">Enregistrer</button>'
@@ -2181,6 +2361,7 @@ function openFiche(id) {
     + piedHtml
     + clubHtml
     + dispoHtml
+    + dispo27Html
     + '</div>'
     + '<div class="fiche-section" style="padding:14px;">'
     + '<div class="fiche-section-lbl" style="padding-top:0;margin-bottom:10px;">Statistiques</div>'
@@ -2189,7 +2370,14 @@ function openFiche(id) {
     + '<div class="fiche-stat"><div class="fiche-stat-n" id="f-matchs-joues">&hellip;</div><div class="fiche-stat-l">Matchs joués</div></div>'
     + '</div>'
     + '</div>'
+    + '<div class="fiche-section" style="padding:14px;">'
+    + '<div class="fiche-section-lbl" style="padding-top:0;margin-bottom:12px;">Mes badges</div>'
+    + '<div id="f-badges"></div>'
+    + '</div>'
     + saveBtn;
+  ficheBadgesId = id;
+  startBadgeListener();
+  renderFicheBadges();
   document.getElementById('ov-player').classList.add('open');
   computeMatchsJoues(id, function(n) {
     var el = document.getElementById('f-matchs-joues');
@@ -2207,6 +2395,24 @@ function renderFicheAvatar(id) {
   var inner = document.getElementById('fiche-av-inner');
   if (!inner) return;
   var removeLink = document.getElementById('fiche-photo-remove');
+  // Photo de Noël : prioritaire pendant le skin de Noël, avec un bouton Noël / Normale.
+  var hasXmas = xmasPhotoAvailable(id);
+  var seg = document.getElementById('fiche-xmas-seg');
+  if (seg) {
+    seg.innerHTML = hasXmas
+      ? '<div class="xmas-photo-seg">'
+        + '<button class="' + (ficheShowXmas ? 'on' : '') + '" onclick="setFicheXmasPhoto(' + id + ',true)">🎄 Noël</button>'
+        + '<button class="' + (ficheShowXmas ? '' : 'on') + '" onclick="setFicheXmasPhoto(' + id + ',false)">Normale</button>'
+        + '</div>'
+      : '';
+  }
+  if (hasXmas && ficheShowXmas) {
+    inner.className = 'fiche-av';
+    inner.style = 'background-image:url(' + xmasPhotoUrl(id) + ');background-size:cover;background-position:center;';
+    inner.textContent = '';
+    if (removeLink) removeLink.style.display = 'none';
+    return;
+  }
   if (d.photo) {
     inner.className = 'fiche-av';
     inner.style = 'background-image:url(' + d.photo + ');background-size:cover;background-position:center;';
@@ -2218,6 +2424,24 @@ function renderFicheAvatar(id) {
     inner.textContent = ini(p);
     if (removeLink) removeLink.style.display = 'none';
   }
+}
+
+// ══ PHOTOS DE NOËL ══
+// Fichiers photos-noel/{id}.jpg (900 × 900, recadrés comme l'outil de l'appli avec 10 appuis sur « − »).
+// Affichées seulement dans la fiche joueur, en priorité pendant le skin de Noël ;
+// les photos habituelles (playerProfiles/{id}/photo) restent inchangées.
+var XMAS_PHOTO_IDS = [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,18];
+var XMAS_PHOTO_VERSION = '071226';
+var ficheShowXmas = true;
+function xmasPhotoAvailable(id) {
+  return typeof xmasIsActive === 'function' && xmasIsActive() && XMAS_PHOTO_IDS.indexOf(id) >= 0;
+}
+function xmasPhotoUrl(id) {
+  return '/photos-noel/' + id + '.jpg?v=' + XMAS_PHOTO_VERSION;
+}
+function setFicheXmasPhoto(id, show) {
+  ficheShowXmas = !!show;
+  renderFicheAvatar(id);
 }
 
 // ══ CROP DE PHOTO ══
@@ -2302,6 +2526,7 @@ function confirmCrop() {
   var y = (SIZE - ih) / 2 + _cropOffsetY * ratio;
   ctx.drawImage(_cropImg, x, y, iw, ih);
   pdata[_cropPlayerId].photo = out.toDataURL('image/jpeg', 0.85);
+  ficheShowXmas = false; // on montre la nouvelle photo habituelle qui vient d'être cadrée
   renderFicheAvatar(_cropPlayerId);
   closeCropModal();
 }
@@ -2445,6 +2670,8 @@ function saveAndClose(id) {
   pdata[id].pied  = (document.getElementById('f-pied')  && document.getElementById('f-pied').value)  || pdata[id].pied;
   pdata[id].club  = (document.getElementById('f-club')  && document.getElementById('f-club').value)  || pdata[id].club;
   pdata[id].disponibilites = (document.getElementById('f-dispo') && document.getElementById('f-dispo').value) || pdata[id].disponibilites;
+  var d27El = document.getElementById('f-dispo2027');
+  if (d27El) pdata[id].dispo2027 = d27El.value || '';
   db.ref('playerProfiles/' + id).set(pdata[id]).catch(function(err) { console.error('Sauvegarde profil :', err); });
   closeOv('ov-player');
   renderHome();
@@ -2965,28 +3192,41 @@ function renderAdminPanel() {
 
   Promise.all([
     db.ref('connectedPlayers').once('value'),
-    db.ref('fcmTokens').once('value')
+    db.ref('fcmTokens').once('value'),
+    db.ref('matches/' + getMatchId(getNextMatch()) + '/votes').once('value')
   ]).then(function(results) {
     var connected = results[0].val() || {};
     var tokens = results[1].val() || {};
+    // Votes du match à venir : un joueur qui a voté sans ouvrir l'appli depuis mercredi
+    // l'a fait depuis le bouton de la notification (votes « auto » d'indisponibilité exclus).
+    var matchVotes = results[2].val() || {};
     var roster = PIN_PLAYERS.filter(function(p){ return p.id !== 0 && !p.isVisitor; });
     var nbConnected = roster.filter(function(p){ return connected[p.id]; }).length;
     var countEl = document.getElementById('admin-connected-count');
     var listEl = document.getElementById('admin-connected-list');
-    if (countEl) countEl.textContent = nbConnected + ' / ' + roster.length + " ont ouvert l'appli au moins une fois";
+    if (countEl) countEl.textContent = nbConnected + ' / ' + roster.length + " ont ouvert l'appli depuis mercredi";
     if (listEl) {
       listEl.innerHTML = roster.map(function(p) {
         var ts = connected[p.id] ? new Date(connected[p.id]) : null;
         var dateStr = ts ? ts.toLocaleDateString('fr-FR', {day:'numeric', month:'short', year:'numeric'}) : null;
         var timeStr = ts ? ts.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}) : null;
-        var label = ts ? (dateStr + ' à ' + timeStr) : 'Jamais connecté';
+        var label = ts ? (dateStr + ' à ' + timeStr) : "Pas d'ouverture depuis mercredi";
         var color = ts ? 'var(--text2)' : 'var(--text3)';
+        var mv = matchVotes[p.id];
+        if (!ts && mv && mv.choice && !mv.auto) {
+          var vts = mv.timestamp ? new Date(mv.timestamp) : null;
+          var vStr = vts
+            ? vts.toLocaleDateString('fr-FR', {day:'numeric', month:'short', year:'numeric'}) + ' à ' + vts.toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})
+            : '';
+          label = 'Vote via la notification' + (vStr ? '<br><span style="color:var(--text3)">' + vStr + '</span>' : '');
+          color = 'var(--text2)';
+        }
         var hasToken = !!tokens[p.id];
         var notifBadge = hasToken
           ? '<span title="Notifications actives" style="color:var(--green);font-size:13px;">🔔</span>'
           : '<span title="Notifications inactives" style="color:var(--text3);font-size:13px;">🔕</span>';
         return '<div class="toggle-row"><div class="tgl-lbl">' + formatName(p.prenom, p.nom) + '</div>' +
-               '<span style="display:flex;align-items:center;gap:6px;color:' + color + ';font-size:11px;font-weight:500;text-align:right;">' + notifBadge + label + '</span></div>';
+               '<span style="display:flex;align-items:center;gap:6px;color:' + color + ';font-size:11px;font-weight:500;text-align:right;line-height:1.35;">' + notifBadge + '<span>' + label + '</span></span></div>';
       }).join('');
     }
   });
@@ -4021,6 +4261,101 @@ function showEquipesScreen() {
   if (!eqRoster) loadEquipesData();
 }
 
+// ══ SKIN DE NOËL ══
+// Actif automatiquement du 1er au 31 décembre (date du téléphone), sauf si
+// l'admin l'a coupé pour tout le monde (Firebase : settings/xmasSkinOff = true).
+// Test hors décembre : ajouter ?noel=1 à l'adresse de l'appli.
+var xmasSkinOff = false;
+var xmasBuilt = false;
+
+function xmasIsActive() {
+  if (/[?&]noel=1\b/.test(location.search)) return true;
+  if (xmasSkinOff) return false;
+  return new Date().getMonth() === 11;
+}
+
+function xmasBuildDecor() {
+  if (xmasBuilt) return;
+  xmasBuilt = true;
+  var H = 76;
+  function tree(x, s) {
+    return '<g transform="translate(' + x + ',' + (H - 62 * s) + ') scale(' + s + ')">'
+      + '<rect x="-4" y="50" width="8" height="10" fill="#7c4a1e"/>'
+      + '<polygon points="0,6 -18,30 18,30" fill="#1f7a3a"/>'
+      + '<polygon points="0,18 -22,44 22,44" fill="#1a6b33"/>'
+      + '<polygon points="0,30 -26,54 26,54" fill="#155c2b"/>'
+      + '<polygon points="0,-4 3,3 10,3 4,7 6,14 0,10 -6,14 -4,7 -10,3 -3,3" fill="#e8c14a"/>'
+      + '<circle cx="-8" cy="26" r="2.4" fill="#ef4444"/><circle cx="9" cy="38" r="2.4" fill="#e8c14a"/>'
+      + '<circle cx="-12" cy="48" r="2.4" fill="#e8c14a"/><circle cx="12" cy="50" r="2.4" fill="#ef4444"/></g>';
+  }
+  function gift(x, w, h, c, r) {
+    return '<g transform="translate(' + x + ',' + (H - h) + ')">'
+      + '<rect width="' + w + '" height="' + h + '" rx="2" fill="' + c + '"/>'
+      + '<rect x="' + (w / 2 - 2) + '" width="4" height="' + h + '" fill="' + r + '"/>'
+      + '<rect y="' + (h / 2 - 2) + '" width="' + w + '" height="4" fill="' + r + '"/>'
+      + '<circle cx="' + (w / 2 - 4) + '" cy="-2" r="3.5" fill="none" stroke="' + r + '" stroke-width="2"/>'
+      + '<circle cx="' + (w / 2 + 4) + '" cy="-2" r="3.5" fill="none" stroke="' + r + '" stroke-width="2"/></g>';
+  }
+  var ground = '<ellipse cx="180" cy="' + (H + 3) + '" rx="200" ry="10" fill="' + (document.body.classList.contains('theme-light') ? '#ffffff' : '#e9eef5') + '" id="xmas-ground"/>';
+  var decor = document.getElementById('xmas-decor');
+  if (decor) {
+    decor.innerHTML = '<svg viewBox="0 0 360 ' + H + '" preserveAspectRatio="xMidYMax meet">'
+      + ground
+      + tree(34, 0.9) + gift(62, 22, 17, '#b91c1c', '#e8c14a') + gift(89, 17, 24, '#e8c14a', '#b91c1c')
+      + tree(150, 1.1) + gift(180, 24, 15, '#15803d', '#f8fafc')
+      + gift(232, 19, 20, '#b91c1c', '#f8fafc') + tree(272, 0.8) + gift(300, 21, 16, '#e8c14a', '#15803d')
+      + tree(333, 0.95)
+      + '</svg>';
+  }
+  var snow = document.getElementById('xmas-snow');
+  if (snow) {
+    var html = '';
+    for (var i = 0; i < 34; i++) {
+      var z = (2 + Math.random() * 3).toFixed(1);
+      html += '<div class="xmas-flake" style="width:' + z + 'px;height:' + z + 'px;left:' + (Math.random() * 100).toFixed(1)
+        + '%;opacity:' + (0.5 + Math.random() * 0.5).toFixed(2)
+        + ';animation-duration:' + (7 + Math.random() * 8).toFixed(1) + 's;animation-delay:-' + (Math.random() * 15).toFixed(1) + 's"></div>';
+    }
+    snow.innerHTML = html;
+  }
+}
+
+function xmasUpdateNavHeight() {
+  var nav = document.querySelector('.bottom-nav');
+  if (nav && nav.offsetHeight) document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
+}
+
+function applyXmasSkin() {
+  var on = xmasIsActive();
+  if (on) { xmasBuildDecor(); xmasUpdateNavHeight(); }
+  document.body.classList.toggle('xmas', on);
+  var g = document.getElementById('xmas-ground');
+  if (g) g.setAttribute('fill', document.body.classList.contains('theme-light') ? '#ffffff' : '#e9eef5');
+  var toggle = document.getElementById('admin-xmas-toggle');
+  var sub = document.getElementById('admin-xmas-sub');
+  if (toggle) toggle.classList.toggle('on', !xmasSkinOff);
+  if (sub) sub.textContent = xmasSkinOff
+    ? 'Désactivé pour tout le monde'
+    : (new Date().getMonth() === 11 ? 'Activé — automatique du 1er au 31 décembre' : 'Automatique du 1er au 31 décembre');
+}
+
+function adminToggleXmasSkin() {
+  if (!currentUser || !currentUser.isAdmin) return;
+  db.ref('settings/xmasSkinOff').set(!xmasSkinOff);
+}
+
+function startXmasSkin() {
+  applyXmasSkin();
+  window.addEventListener('resize', xmasUpdateNavHeight);
+  if (typeof db === 'undefined' || !db) return;
+  db.ref('settings/xmasSkinOff').on('value', function(snap) {
+    xmasSkinOff = snap.val() === true;
+    applyXmasSkin();
+  }, function(err) { console.error('Firebase (skin de Noël) :', err); });
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startXmasSkin);
+else startXmasSkin();
+
 function adminToggleNotifPause() {
   if (!currentUser || !currentUser.isAdmin) return;
   db.ref('settings/notificationsPaused').once('value').then(function(snap) {
@@ -4360,6 +4695,7 @@ function refreshMyVote() {
 function setTheme(theme) {
   localStorage.setItem('foot_theme', theme);
   applyTheme(theme);
+  if (typeof applyXmasSkin === 'function') applyXmasSkin();
 }
 
 function applyTheme(theme) {
