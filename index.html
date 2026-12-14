@@ -279,6 +279,10 @@
     body.theme-light .xmas-flake { background:#9fb3c8; }
     @keyframes xmasFall { to { transform:translate(14px, 110vh); } }
     @media (prefers-reduced-motion: reduce) { body.xmas #xmas-snow { display:none; } }
+    /* Match annulé : sur l'accueil, on ne garde que le bandeau de date + l'encart d'annulation */
+    #screen-home.match-cancelled > *:not(.match-banner):not(#home-cancelled-card) { display:none !important; }
+    #screen-home.match-cancelled #group-status { display:none !important; }
+    .ts-cancel { background:var(--red); color:#fff; }
     .xmas-photo-seg { display:inline-flex; background:var(--bg3); border:0.5px solid var(--border2); border-radius:99px; padding:3px; margin-top:10px; }
     .xmas-photo-seg button { border:none; background:none; color:var(--text2); border-radius:99px; padding:6px 14px; font-size:12px; font-weight:700; cursor:pointer; }
     .xmas-photo-seg button.on { background:var(--gold); color:var(--bg); }
@@ -342,6 +346,7 @@
       <div class="banner-time">Complexe INDOOR64 · 19h30 à 20h30</div>
       <div style="margin-top:14px;display:flex;justify-content:center;" id="group-status"></div>
     </div>
+    <div class="card" id="home-cancelled-card" style="display:none;margin-bottom:12px;text-align:center;border:1px solid var(--red);"></div>
     <div id="testnotif-banner" style="display:none;background:var(--gold-bg,var(--bg3));border:1px solid var(--gold-dim,var(--border2));border-radius:var(--r-md);padding:12px 14px;margin-bottom:12px;text-align:center;">
       <div style="font-size:13px;color:var(--text);margin-bottom:8px;">🔔 Tu as reçu une notification de test ?</div>
       <button onclick="confirmTestNotifManually()" style="background:var(--gold);color:var(--bg);border:none;border-radius:var(--r-sm);padding:8px 16px;font-size:13px;font-weight:800;cursor:pointer;">✅ Confirmer la réception</button>
@@ -554,6 +559,7 @@
         <div><div class="tgl-lbl">🎄 Skin de Noël</div><div class="tgl-sub" id="admin-xmas-sub">Automatique du 1er au 31 décembre</div></div>
         <button class="toggle" id="admin-xmas-toggle"></button>
       </div>
+      <div id="admin-cancel-box" style="padding:12px 0 4px;border-top:0.5px solid var(--border);margin-top:4px;"></div>
       <div class="toggle-row" style="cursor:pointer" onclick="adminTriggerNotify()">
         <div><div class="tgl-lbl">📣 Envoyer le sondage</div><div class="tgl-sub" id="admin-notify-sub">Notif hebdo à tous les joueurs</div></div>
         <span style="color:var(--gold);font-size:18px">›</span>
@@ -791,7 +797,7 @@
 // IMPORTANT : mets aussi à jour CACHE_NAME dans public/sw.js avec la même
 // valeur — ça force le service worker à jeter l'ancien cache et à recharger
 // la nouvelle version chez tout le monde.
-var APP_VERSION = '1.1.071226';
+var APP_VERSION = '1.1.141226';
 document.addEventListener('DOMContentLoaded', function() {
   var vEl = document.getElementById('app-version-badge');
   if (vEl) vEl.textContent = 'Version ' + APP_VERSION;
@@ -1062,6 +1068,97 @@ function getNextMatchIndex() {
   return planning.length - 1;
 }
 function getNextMatch() { return planning[getNextMatchIndex()]; }
+
+// ══ MATCHS ANNULÉS ══
+// Firebase : matches/{matchId}/cancelled = { reason, at, notifSentAt? }
+// Écrit par l'admin (Réglages > Administration). Lu par les bots : pas de
+// sondage, pas de relances, pas de tirage, et un avis « Match annulé »
+// envoyé une seule fois à tous (complete.js). Rangé à part de l'historique
+// des compositions : aucun impact sur les statistiques, badges ou tirages.
+var cancelledMatches = {};
+var cancelListenersStarted = false;
+var DEFAULT_CANCEL_REASON = 'Effectif insuffisant (blessés, malades)';
+
+function isMatchCancelled(mOrId) {
+  var id = typeof mOrId === 'string' ? mOrId : getMatchId(mOrId);
+  return !!cancelledMatches[id];
+}
+function startCancelListeners() {
+  if (cancelListenersStarted || typeof db === 'undefined' || !db) return;
+  cancelListenersStarted = true;
+  planning.forEach(function(m) {
+    var id = getMatchId(m);
+    db.ref('matches/' + id + '/cancelled').on('value', function(snap) {
+      var v = snap.val();
+      if (v) cancelledMatches[id] = v; else delete cancelledMatches[id];
+      refreshAfterCancelChange();
+    }, function(err) { console.error('Firebase (match annulé) :', err); });
+  });
+}
+function refreshAfterCancelChange() {
+  try { if (document.getElementById('screen-home')) renderHome(); } catch (e) { console.error(e); }
+  try { if (document.getElementById('planning-general') && document.getElementById('planning-general').style.display !== 'none') renderPlanningGeneral(); } catch (e) {}
+  try { if (typeof renderEqHistory === 'function') renderEqHistory(); } catch (e) {}
+  try { renderAdminCancel(); } catch (e) {}
+}
+function cancelLabelDate(m, withYear) {
+  var l = m.date.toLocaleDateString('fr-FR', withYear ? {weekday:'long',day:'numeric',month:'long',year:'numeric'} : {weekday:'long',day:'numeric',month:'long'});
+  return l;
+}
+function escHtml(t) {
+  return String(t == null ? '' : t).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; });
+}
+function renderHomeCancelled(m) {
+  var screen = document.getElementById('screen-home');
+  var card = document.getElementById('home-cancelled-card');
+  if (!screen || !card) return;
+  var c = cancelledMatches[getMatchId(m)];
+  screen.classList.toggle('match-cancelled', !!c);
+  if (!c) { card.style.display = 'none'; card.innerHTML = ''; return; }
+  var idx = planning.indexOf(m);
+  var nextOk = planning.slice(idx + 1).filter(function(x){ return !isMatchCancelled(x); })[0];
+  card.style.display = 'block';
+  card.innerHTML = '<div style="font-size:28px;line-height:1;">❌</div>'
+    + '<div style="font-size:16px;font-weight:800;color:var(--text);margin-top:8px;">Match du ' + escHtml(cancelLabelDate(m)) + ' annulé</div>'
+    + (c.reason ? '<div style="font-size:13px;color:var(--text2);margin-top:6px;">' + escHtml(c.reason) + '</div>' : '')
+    + (nextOk ? '<div style="font-size:12px;color:var(--text3);margin-top:10px;">Prochain match : ' + escHtml(cancelLabelDate(nextOk)) + '</div>' : '');
+}
+function renderAdminCancel() {
+  var box = document.getElementById('admin-cancel-box');
+  if (!box) return;
+  var m = getNextMatch();
+  var id = getMatchId(m);
+  var c = cancelledMatches[id];
+  var label = escHtml(cancelLabelDate(m));
+  if (c) {
+    box.innerHTML = '<div class="tgl-lbl">❌ Match du ' + label + ' annulé</div>'
+      + '<div class="tgl-sub" style="margin-top:4px;">' + (c.reason ? escHtml(c.reason) : 'Sans motif') + '</div>'
+      + '<div class="tgl-sub" style="margin-top:4px;">' + (c.notifSentAt ? 'Avis envoyé aux joueurs.' : 'Avis aux joueurs : envoi en cours (quelques minutes).') + '</div>'
+      + '<button onclick="adminRestoreMatch()" style="margin-top:10px;width:100%;background:var(--bg3);border:0.5px solid var(--border2);color:var(--text);border-radius:var(--r-md);padding:11px;font-size:13px;font-weight:700;cursor:pointer;">Rétablir le match</button>';
+  } else {
+    box.innerHTML = '<div class="tgl-lbl">Annuler le match du ' + label + '</div>'
+      + '<div class="tgl-sub" style="margin:6px 0 4px;">Motif (facultatif)</div>'
+      + '<input id="admin-cancel-reason" class="fiche-input" type="text" maxlength="80" value="' + escHtml(DEFAULT_CANCEL_REASON) + '" />'
+      + '<button onclick="adminCancelMatch()" style="margin-top:10px;width:100%;background:var(--red);border:none;color:#fff;border-radius:var(--r-md);padding:11px;font-size:13px;font-weight:800;cursor:pointer;">Annuler ce match</button>'
+      + '<div class="tgl-sub" style="margin-top:6px;text-align:center;">Tous les joueurs recevront un avis « Match annulé ».</div>';
+  }
+}
+function adminCancelMatch() {
+  if (!currentUser || !currentUser.isAdmin) return;
+  var m = getNextMatch();
+  var input = document.getElementById('admin-cancel-reason');
+  var reason = input ? input.value.trim() : '';
+  if (!confirm('Annuler le match du ' + cancelLabelDate(m) + ' ?\n\nTous les joueurs recevront un avis « Match annulé », et il n\'y aura ni relance ni tirage pour ce mardi.')) return;
+  db.ref('matches/' + getMatchId(m) + '/cancelled').set({ reason: reason, at: firebase.database.ServerValue.TIMESTAMP })
+    .catch(function(err){ alert('Erreur : ' + (err && err.message || err)); });
+}
+function adminRestoreMatch() {
+  if (!currentUser || !currentUser.isAdmin) return;
+  var m = getNextMatch();
+  if (!confirm('Rétablir le match du ' + cancelLabelDate(m) + ' ?\n\nLe sondage, les relances et le tirage reprendront normalement. Aucun message « match rétabli » n\'est envoyé automatiquement.')) return;
+  db.ref('matches/' + getMatchId(m) + '/cancelled').remove()
+    .catch(function(err){ alert('Erreur : ' + (err && err.message || err)); });
+}
 
 // ══ VOTES (synchronisés en temps réel via Firebase) ══
 var votes = {};
@@ -1623,7 +1720,9 @@ function renderFicheBadges() {
 
 function renderHome() {
   startBadgeListener();
+  startCancelListeners();
   var m = getNextMatch();
+  renderHomeCancelled(m);
   var all = PLAYERS; // tous les joueurs (prévus + non prévus) afin que tous les votes comptent
   var C = {present:0, pd:0, sb:0, wait:0};
   all.forEach(function(p) {
@@ -2022,6 +2121,7 @@ function drawPlanningFutur() {
 }
 
 function renderPlanningGeneral() {
+  startCancelListeners();
   var nextIdx = getNextMatchIndex();
   var now = new Date();
   document.getElementById('planning-general').innerHTML = planning.map(function(m, i) {
@@ -2041,6 +2141,10 @@ function renderPlanningGeneral() {
     var isPast = m.date < todayMidnight;
     var label = i === nextIdx ? 'Mardi prochain' : (isPast ? 'Passé' : 'À venir');
     var tsClass = i === nextIdx ? 'ts-next' : 'ts-plain';
+    if (isMatchCancelled(m)) {
+      label = 'Annulé'; tsClass = 'ts-cancel';
+      dateHtml = '<span style="text-decoration:line-through;color:var(--text3);">' + dateHtml + '</span>';
+    }
     var cardClass = 'match-general' + (i === nextIdx ? ' mg-highlight' : '');
     return '<div class="'+cardClass+'" onclick="openMatch('+i+')">'
       + '<div class="mg-header"><div class="mg-date">'+dateHtml+'</div>'
@@ -2180,7 +2284,9 @@ function renderPlanningIndiv() {
       var day = d.date.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric'});
       day = day.charAt(0).toUpperCase() + day.slice(1);
       var on = !!indispoPending[d.id];
-      var pill = '<div class="date-pill '+(d.isIn?'yes':'no')+'">'+(d.isIn?'&#10003;':'&#10007;')+' '+day+'</div>';
+      var pill = isMatchCancelled(d.id)
+        ? '<div class="date-pill no" style="text-decoration:line-through;opacity:0.7;">'+day+' · annulé</div>'
+        : '<div class="date-pill '+(d.isIn?'yes':'no')+'">'+(d.isIn?'&#10003;':'&#10007;')+' '+day+'</div>';
       var attrs = d.editable
         ? ' role="button" tabindex="0" aria-pressed="'+on+'" aria-label="'+day+(on?' : indisponible':'')+'" onclick="toggleIndispo(\''+d.id+'\')"'
         : '';
@@ -2267,7 +2373,7 @@ function openFiche(id) {
   if (!pdata[id]) pdata[id] = {};
   var d = pdata[id];
   var isGoal = p.role==='gardien';
-  var matchCount = planning.reduce(function(a,m){return a+(m.players.concat(m.goalkeepers).some(function(x){return x.id===id;})?1:0);},0);
+  var matchCount = planning.reduce(function(a,m){return a+(!isMatchCancelled(m) && m.players.concat(m.goalkeepers).some(function(x){return x.id===id;})?1:0);},0);
 
   // Droits d'édition
   var canEditProfil = currentUser && (currentUser.isAdmin || currentUser.id === id);
@@ -3170,6 +3276,8 @@ function applyTestNotifPanelHidden() {
 }
 
 function renderAdminPanel() {
+  startCancelListeners();
+  renderAdminCancel();
   db.ref('settings/notificationsPaused').once('value').then(function(snap) {
     var paused = !!snap.val();
     var toggle = document.getElementById('admin-pause-toggle');
@@ -4070,7 +4178,20 @@ function updateEqHistoryScore(key, side, rawValue) {
 function renderEqHistory() {
   var list = document.getElementById('eq-history-list');
   if (!list || !eqRoster) return;
-  if (!eqHistory.length) {
+  var cancelledCards = planning.filter(function(m){ return isMatchCancelled(m); }).map(function(m){
+    var c = cancelledMatches[getMatchId(m)];
+    var t = new Date(m.date); t.setHours(19, 30, 0, 0);
+    var l = cancelLabelDate(m, true); l = l.charAt(0).toUpperCase() + l.slice(1);
+    return { t: t.getTime(), html: '<div style="padding:12px 16px;border-bottom:0.5px solid var(--border);">'
+      + '<div style="border:1px dashed var(--border2);border-radius:var(--r-md);padding:12px;">'
+      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">'
+      + '<span style="font-size:13px;font-weight:800;color:var(--text);">' + escHtml(l) + '</span>'
+      + '<span style="font-size:10px;font-weight:800;letter-spacing:0.5px;background:var(--red);color:#fff;border-radius:99px;padding:2px 8px;">ANNULÉ</span></div>'
+      + '<div style="font-size:12px;color:var(--text2);margin-top:6px;">❌ ' + escHtml(c.reason || 'Match annulé') + '</div>'
+      + '<div style="font-size:11px;color:var(--text3);margin-top:4px;">Non comptabilisé dans les statistiques</div>'
+      + '</div></div>' };
+  });
+  if (!eqHistory.length && !cancelledCards.length) {
     list.innerHTML = '<div style="padding:16px;text-align:center;font-size:13px;color:var(--text3);font-style:italic;">Aucun match enregistré.</div>';
     return;
   }
@@ -4167,7 +4288,7 @@ function renderEqHistory() {
     + '</div>';
   }
 
-  list.innerHTML = eqHistory.slice().reverse().map(function(m, i){
+  var historyCards = eqHistory.slice().reverse().map(function(m, i){
     var key = m._key || '';
     var d = new Date(m.date).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'});
     var balanceHtml = (typeof m.balanceCost === 'number')
@@ -4208,7 +4329,12 @@ function renderEqHistory() {
         + '<div>' + statsRowHtml(statsB, 'var(--teamEast)', 'left') + '</div>'
       + '</div>'
       + '</div>';
-  }).join('');
+  });
+  // Fusion chronologique (du plus récent au plus ancien) avec les matchs annulés
+  var items = eqHistory.slice().reverse().map(function(m, i){ return { t: new Date(m.date).getTime(), html: historyCards[i] }; })
+    .concat(cancelledCards)
+    .sort(function(a, b){ return b.t - a.t; });
+  list.innerHTML = items.map(function(it){ return it.html; }).join('');
 }
 
 function updateEqHistoryGuestName(key, value) {
@@ -4619,6 +4745,7 @@ function castVote(choice) {
 
   // Vérifier que le choix est autorisé selon la situation du joueur
   var m0 = getNextMatch();
+  if (isMatchCancelled(m0)) { alert('Ce match est annulé.'); return; }
   var inPlanning = m0.players.concat(m0.goalkeepers).some(function(p){ return p.id === pid; });
 
   // Joueur prévu : ne peut pas voter DISPO SI BESOIN
