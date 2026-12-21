@@ -797,7 +797,7 @@
 // IMPORTANT : mets aussi à jour CACHE_NAME dans public/sw.js avec la même
 // valeur — ça force le service worker à jeter l'ancien cache et à recharger
 // la nouvelle version chez tout le monde.
-var APP_VERSION = '1.2.211226';
+var APP_VERSION = '1.3.211226';
 document.addEventListener('DOMContentLoaded', function() {
   var vEl = document.getElementById('app-version-badge');
   if (vEl) vEl.textContent = 'Version ' + APP_VERSION;
@@ -1543,7 +1543,8 @@ function extFieldChoiceSave(slotIndex) {
 
 function extFieldChoiceReset(slotIndex) {
   if (!currentUser || !currentUser.isAdmin) return;
-  if (!confirm('Revenir sur ce choix de joueur extérieur ?')) return;
+  var cur = extFieldChoices[slotIndex];
+  if (!confirm('Changer de joueur extérieur' + (cur && cur.name ? ' (' + cur.name + ')' : '') + ' ?\nLe formulaire réapparaîtra pour saisir un autre joueur.')) return;
   var matchId = getMatchId(getNextMatch());
   db.ref('matches/' + matchId + '/extFieldChoices/' + slotIndex).remove();
 }
@@ -1896,7 +1897,13 @@ function renderHome() {
     var cardBorder = isLightTheme ? 'var(--border2)' : '#1a9e5c';
     var champsHTML = champs.map(function(p, i){
       var align = (i % 2 === 0) ? 'text-align:right;padding-right:8px;' : 'text-align:left;padding-left:8px;';
-      return '<div style="'+align+'">'+homeNickname(formatPrenom(p.prenom))+'</div>';
+      // Joueur extérieur choisi par l'admin : petit bouton ✏️ (admin seulement)
+      // pour effacer ce choix et saisir un autre remplaçant.
+      var editExt = (p._ext && currentUser && currentUser.isAdmin)
+        ? ' <button onclick="extFieldChoiceReset('+String(p.id).replace('extfield', '')+')" title="Changer de joueur extérieur" style="background:none;border:0.5px solid var(--border2);border-radius:6px;padding:0 5px;font-size:12px;line-height:20px;cursor:pointer;vertical-align:middle;">✏️</button>'
+        : '';
+      var nm = homeNickname(formatPrenom(p.prenom));
+      return '<div style="'+align+'">' + ((i % 2 === 0) ? editExt.trim() + (editExt ? ' ' : '') + nm : nm + editExt) + '</div>';
     }).join('');
 
     // Compensateurs = dispo hors des 8 retenus affichés
