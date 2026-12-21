@@ -797,7 +797,7 @@
 // IMPORTANT : mets aussi à jour CACHE_NAME dans public/sw.js avec la même
 // valeur — ça force le service worker à jeter l'ancien cache et à recharger
 // la nouvelle version chez tout le monde.
-var APP_VERSION = '1.1.211226';
+var APP_VERSION = '1.2.211226';
 document.addEventListener('DOMContentLoaded', function() {
   var vEl = document.getElementById('app-version-badge');
   if (vEl) vEl.textContent = 'Version ' + APP_VERSION;
@@ -980,7 +980,7 @@ setInterval(function() {
 }, 5 * 60 * 1000);
 
 // Choix proposés pour la 2e partie de saison (janvier → juin 2027), fiche joueur et Planning futur.
-var DISPO_2027_CHOICES = ['1 mardi sur 4', '1 mardi sur 3', '2 mardis sur 4', '3 mardis sur 4', '4 mardis sur 4 (tous les mardis)', 'Planning perso (voir avec Arnaud)'];
+var DISPO_2027_CHOICES = ['1 mardi sur 4', '1 mardi sur 3', '2 mardis sur 4', '2 mardis sur 3', '3 mardis sur 4', '4 mardis sur 4 (tous les mardis)', 'Planning perso (voir avec Arnaud)'];
 
 // ══ PLANNING FIXE (saison Septembre-Décembre 2026) ══
 var FIXED_PLANNING = {
@@ -1565,7 +1565,11 @@ var badgeListenerStarted = false;
 // Badges portés depuis le début (fiche joueur) : on rejoue l'historique match par match,
 // et pour chaque semaine on compte le badge qui était affiché à côté du joueur.
 // Clés : 'cup', 'flames2' … 'flames5', 'cat'.
-var playerBadgeWeeks = {};  // id (string) -> { cup: n, flames2: n, …, cat: n }
+var playerBadgeWeeks = { s1: {}, s2: {} };  // par période : id (string) -> { cup: n, flames2: n, …, cat: n }
+// Début de la 2e partie de saison : les badges repartent de zéro avec les
+// matchs de 2027. L'historique Sept.–Déc. 2026 reste affiché dans les fiches.
+var BADGE_SEASON2_START = new Date(2027, 0, 1).getTime();
+function isSeason2Match(m) { return new Date(m && m.date || 0).getTime() >= BADGE_SEASON2_START; }
 var badgeWeeksReady = false;
 var ficheBadgesId = null;   // joueur dont la fiche est ouverte
 
@@ -1619,10 +1623,18 @@ function computePlayerBadgesFrom(hist, validIds, keeperIds) {
     if (keeperIds && keeperIds[id]) return; // gardiens : jamais la coupe
     if (st[id].played >= minPlayed) best = Math.max(best, st[id].wins / st[id].played);
   });
+  // Égalité de taux : la coupe va à celui qui a joué le plus de matchs.
+  // (Égalité parfaite — même taux et même nombre de matchs — : tous la gardent.)
+  var bestPlayed = 0;
+  Object.keys(st).forEach(function(id){
+    if (keeperIds && keeperIds[id]) return;
+    var s0 = st[id];
+    if (best >= 0 && s0.played >= minPlayed && Math.abs(s0.wins / s0.played - best) < 1e-9) bestPlayed = Math.max(bestPlayed, s0.played);
+  });
   var out = {};
   Object.keys(st).forEach(function(id){
     var s = st[id];
-    if (cupOpen && !(keeperIds && keeperIds[id]) && best >= 0 && s.played >= minPlayed && Math.abs(s.wins / s.played - best) < 1e-9) out[id] = { kind: 'cup', n: 0 };
+    if (cupOpen && !(keeperIds && keeperIds[id]) && best >= 0 && s.played >= minPlayed && Math.abs(s.wins / s.played - best) < 1e-9 && s.played === bestPlayed) out[id] = { kind: 'cup', n: 0 };
     else if (s.sw >= 2) out[id] = { kind: 'flames', n: Math.min(s.sw, 5) };
     else if (s.sl >= 3) out[id] = { kind: 'cat', n: 0 };
   });
@@ -1640,8 +1652,14 @@ function startBadgeListener() {
       valid[String(p.id)] = true;
       if (p.role === 'gardien') keepers[String(p.id)] = true;
     });
-    playerBadges = computePlayerBadgesFrom(hist, valid, keepers);
-    playerBadgeWeeks = computePlayerBadgeWeeks(hist, valid, keepers);
+    var hist1 = hist.filter(function(m){ return !isSeason2Match(m); });
+    var hist2 = hist.filter(isSeason2Match);
+    // Badges du moment : ceux de 2027 dès le 1er match de 2027, sinon ceux de 2026.
+    playerBadges = computePlayerBadgesFrom(hist2.length ? hist2 : hist1, valid, keepers);
+    playerBadgeWeeks = {
+      s1: computePlayerBadgeWeeks(hist1, valid, keepers),
+      s2: computePlayerBadgeWeeks(hist2, valid, keepers)
+    };
     badgeWeeksReady = true;
     if (typeof renderHome === 'function') renderHome();
     if (typeof renderFicheBadges === 'function') renderFicheBadges();
@@ -1696,7 +1714,6 @@ function renderFicheBadges() {
   var p = PLAYERS.find(function(x){ return x.id === ficheBadgesId; });
   if (!p) return;
   if (!badgeWeeksReady) { el.innerHTML = '<div class="tgl-sub" style="text-align:center;">Chargement…</div>'; return; }
-  var c = playerBadgeWeeks[String(p.id)] || {};
   var order = [
     { key: 'cup', b: { kind: 'cup', n: 0 } },
     { key: 'flames2', b: { kind: 'flames', n: 2 } },
@@ -1706,16 +1723,30 @@ function renderFicheBadges() {
     { key: 'cat', b: { kind: 'cat', n: 0 } }
   ];
   var color = p.color || 'var(--gold)';
-  var items = order.filter(function(o){ return c[o.key] > 0; }).map(function(o){
-    var svg = badgeAvatarHtml(o.b, color)
-      .replace('class="avatar" style="background:none;padding:0;"', 'class="avatar" style="background:none;padding:0;width:48px;height:48px;margin:0 auto;"')
-      .replace('width="38" height="38"', 'width="48" height="48"');
-    return '<div style="text-align:center;">' + svg
-      + '<div style="font-size:16px;font-weight:800;color:var(--gold);margin-top:6px;">×' + c[o.key] + '</div></div>';
-  });
-  el.innerHTML = items.length
-    ? '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;">' + items.join('') + '</div>'
-    : '<div class="tgl-sub" style="text-align:center;">Aucun badge pour le moment</div>';
+  function block(title, c, current) {
+    var items = order.filter(function(o){ return c[o.key] > 0; }).map(function(o){
+      var svg = badgeAvatarHtml(o.b, color)
+        .replace('class="avatar" style="background:none;padding:0;"', 'class="avatar" style="background:none;padding:0;width:40px;height:40px;margin:0 auto;"')
+        .replace('width="38" height="38"', 'width="40" height="40"');
+      return '<div style="text-align:center;">' + svg
+        + '<div style="font-size:14px;font-weight:800;color:var(--gold);margin-top:4px;">×' + c[o.key] + '</div></div>';
+    });
+    return '<div style="margin-bottom:14px;">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3);margin-bottom:8px;">'
+      + '<span>' + title + '</span>' + (current ? '<span style="color:var(--gold);">En cours</span>' : '') + '</div>'
+      + (items.length ? '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;">' + items.join('') + '</div>'
+                      : '<div class="tgl-sub" style="text-align:center;">Aucun badge pour le moment</div>')
+      + '</div>';
+  }
+  var id = String(p.id);
+  var s1 = (playerBadgeWeeks.s1 || {})[id] || {};
+  var s2 = (playerBadgeWeeks.s2 || {})[id] || {};
+  var season2 = Date.now() >= BADGE_SEASON2_START;
+  el.innerHTML = season2
+    ? block('Janvier – Mai 2027', s2, true)
+      + '<div style="height:1px;background:var(--border);margin:4px 0 14px;"></div>'
+      + block('Septembre – Décembre 2026', s1, false)
+    : block('Septembre – Décembre 2026', s1, true);
 }
 
 function renderHome() {
@@ -2100,8 +2131,8 @@ function drawPlanningFutur() {
     var i = DISPO_2027_CHOICES.indexOf(v);
     if (i >= 0) { counts[i]++; answered++; }
   });
-  var short = ['1/4', '1/3', '2/4', '3/4', '4/4', 'Perso'];
-  var tiles = '<div style="display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-bottom:12px;text-align:center;">'
+  var short = ['1/4', '1/3', '2/4', '2/3', '3/4', '4/4', 'Perso'];
+  var tiles = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px;text-align:center;">'
     + short.map(function(lbl, i){
         return '<div style="background:var(--bg3);border-radius:var(--r-md);padding:7px 0;">'
           + '<div style="font-size:17px;font-weight:800;color:var(--text);">' + counts[i] + '</div>'
@@ -2441,9 +2472,8 @@ function openFiche(id) {
     ? '<div class="fiche-field"><div class="fiche-lbl">Club favori</div><input class="fiche-input" type="text" id="f-club" value="'+club+'" placeholder="PSG, OM..." /></div>'
     : '<div class="fiche-field"><div class="fiche-lbl">Club favori</div><div style="font-size:14px;font-weight:500;color:'+(club?'var(--text)':'var(--text3)')+';">'+(club||'—')+'</div></div>';
 
-  var dispoHtml = canEditProfil
-    ? '<div class="fiche-field"><div class="fiche-lbl">Disponibilités septembre à décembre 2026</div><input class="fiche-input" type="text" id="f-dispo" value="'+dispo+'" placeholder="Tous les mardis..." /></div>'
-    : '<div class="fiche-field"><div class="fiche-lbl">Disponibilités septembre à décembre 2026</div><div style="font-size:14px;font-weight:500;color:'+(dispo?'var(--text)':'var(--text3)')+';">'+(dispo||'—')+'</div></div>';
+  // Champ « Disponibilités septembre à décembre 2026 » retiré de la fiche (la donnée reste conservée en base).
+  var dispoHtml = '';
 
   // Disponibilités 2e partie de saison (janvier → juin 2027) : choix facultatif
   var d27 = d.dispo2027 || '';
@@ -4185,14 +4215,19 @@ function renderEqHistory() {
     var c = cancelledMatches[getMatchId(m)];
     var t = new Date(m.date); t.setHours(19, 30, 0, 0);
     var l = cancelLabelDate(m, true); l = l.charAt(0).toUpperCase() + l.slice(1);
+    var d = t.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'});
+    // Même présentation qu'un match joué : croix rouges à la place du score,
+    // « Match annulé » au milieu à la place des joueurs.
+    var xBox = '<span style="width:26px;flex-shrink:0;text-align:center;font-size:13px;line-height:22px;background:var(--bg3);border:0.5px solid var(--border2);border-radius:6px;">❌</span>';
     return { t: t.getTime(), html: '<div style="padding:12px 16px;border-bottom:0.5px solid var(--border);">'
-      + '<div style="border:1px dashed var(--border2);border-radius:var(--r-md);padding:12px;">'
-      + '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">'
-      + '<span style="font-size:13px;font-weight:800;color:var(--text);">' + escHtml(l) + '</span>'
-      + '<span style="font-size:10px;font-weight:800;letter-spacing:0.5px;background:var(--red);color:#fff;border-radius:99px;padding:2px 8px;">ANNULÉ</span></div>'
-      + '<div style="font-size:12px;color:var(--text2);margin-top:6px;">❌ ' + escHtml(c.reason || 'Match annulé') + '</div>'
-      + '<div style="font-size:11px;color:var(--text3);margin-top:4px;">Non comptabilisé dans les statistiques</div>'
-      + '</div></div>' };
+      + '<div style="font-size:10px;color:var(--text3);text-align:center;margin-bottom:8px;">' + d + ' — ' + escHtml(c.reason || 'Match annulé') + '</div>'
+      + '<div style="display:grid;grid-template-columns:1fr 72px 1fr;gap:6px;align-items:center;margin-bottom:10px;">'
+        + '<div style="font-size:10px;font-weight:800;color:var(--teamWest);text-transform:uppercase;letter-spacing:0.5px;text-align:right;white-space:nowrap;">West All Stars</div>'
+        + '<div style="display:flex;align-items:center;justify-content:center;gap:2px;">' + xBox + '<span style="font-size:11px;color:var(--text3);">-</span>' + xBox + '</div>'
+        + '<div style="font-size:10px;font-weight:800;color:var(--teamEast);text-transform:uppercase;letter-spacing:0.5px;text-align:left;white-space:nowrap;">East All Stars</div>'
+      + '</div>'
+      + '<div style="text-align:center;font-size:15px;font-weight:900;letter-spacing:1px;text-transform:uppercase;color:var(--red);padding:14px 0 8px;">Match annulé</div>'
+      + '</div>' };
   });
   if (!eqHistory.length && !cancelledCards.length) {
     list.innerHTML = '<div style="padding:16px;text-align:center;font-size:13px;color:var(--text3);font-style:italic;">Aucun match enregistré.</div>';
