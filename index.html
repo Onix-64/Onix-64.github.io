@@ -639,7 +639,7 @@
       <div id="admin-connected-list"></div>
     </div>
 
-    <div class="card">
+    <div class="card hidden" id="card-testnotif">
       <div class="card-lbl">Test de notification</div>
       <div class="tgl-sub" style="margin-bottom:12px;">
         Pour repérer les téléphones qui ne reçoivent rien : envoie une notif de test avec un bouton "Bien reçu" à tout le monde. Se déclenche uniquement depuis GitHub (Actions → "Notification de test - Foot du mardi" → Run workflow) — rien à cliquer ici, cette liste affiche juste les résultats en direct.
@@ -797,7 +797,7 @@
 // IMPORTANT : mets aussi à jour CACHE_NAME dans public/sw.js avec la même
 // valeur — ça force le service worker à jeter l'ancien cache et à recharger
 // la nouvelle version chez tout le monde.
-var APP_VERSION = '1.1.161226';
+var APP_VERSION = '1.1.211226';
 document.addEventListener('DOMContentLoaded', function() {
   var vEl = document.getElementById('app-version-badge');
   if (vEl) vEl.textContent = 'Version ' + APP_VERSION;
@@ -3144,6 +3144,9 @@ function deleteResult(matchId) {
 // ══ NOTIFICATIONS PUSH ══
 function renderNotifs() {
   refreshNotifToggle();
+  // Carte « Test de notification » : réservée à l'admin et à Arnaud (comptes admin).
+  var testNotifCard = document.getElementById('card-testnotif');
+  if (testNotifCard) testNotifCard.classList.toggle('hidden', !(currentUser && currentUser.isAdmin));
   var adminCard = document.getElementById('card-admin');
   var notifCard = document.getElementById('card-notifications');
   if (currentUser && currentUser.isVisitor) {
