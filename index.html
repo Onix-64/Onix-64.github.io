@@ -797,7 +797,7 @@
 // IMPORTANT : mets aussi à jour CACHE_NAME dans public/sw.js avec la même
 // valeur — ça force le service worker à jeter l'ancien cache et à recharger
 // la nouvelle version chez tout le monde.
-var APP_VERSION = '1.1.231226';
+var APP_VERSION = '1.2.231226';
 document.addEventListener('DOMContentLoaded', function() {
   var vEl = document.getElementById('app-version-badge');
   if (vEl) vEl.textContent = 'Version ' + APP_VERSION;
@@ -1619,6 +1619,13 @@ var playerBadgeWeeks = { s1: {}, s2: {} };  // par période : id (string) -> { c
 // Début de la 2e partie de saison : les badges repartent de zéro avec les
 // matchs de 2027. L'historique Sept.–Déc. 2026 reste affiché dans les fiches.
 var BADGE_SEASON2_START = new Date(2027, 0, 1).getTime();
+// La 2e partie de saison commence dès que le prochain match au planning est
+// en 2027 (soit dès le lendemain du dernier match de 2026) : les badges
+// repartent alors de zéro (initiales sur l'accueil jusqu'aux premiers résultats).
+function isBadgeSeason2() {
+  var m = (typeof getNextMatch === 'function') ? getNextMatch() : null;
+  return (m && m.date && m.date.getTime() >= BADGE_SEASON2_START) || Date.now() >= BADGE_SEASON2_START;
+}
 function isSeason2Match(m) { return new Date(m && m.date || 0).getTime() >= BADGE_SEASON2_START; }
 var badgeWeeksReady = false;
 var ficheBadgesId = null;   // joueur dont la fiche est ouverte
@@ -1704,8 +1711,9 @@ function startBadgeListener() {
     });
     var hist1 = hist.filter(function(m){ return !isSeason2Match(m); });
     var hist2 = hist.filter(isSeason2Match);
-    // Badges du moment : ceux de 2027 dès le 1er match de 2027, sinon ceux de 2026.
-    playerBadges = computePlayerBadgesFrom(hist2.length ? hist2 : hist1, valid, keepers);
+    // Badges du moment : ceux de 2027 dès que la 2e partie de saison a commencé
+    // (aucun badge tant qu'aucun match de 2027 n'a été joué), sinon ceux de 2026.
+    playerBadges = computePlayerBadgesFrom(isBadgeSeason2() ? hist2 : hist1, valid, keepers);
     playerBadgeWeeks = {
       s1: computePlayerBadgeWeeks(hist1, valid, keepers),
       s2: computePlayerBadgeWeeks(hist2, valid, keepers)
@@ -1791,7 +1799,7 @@ function renderFicheBadges() {
   var id = String(p.id);
   var s1 = (playerBadgeWeeks.s1 || {})[id] || {};
   var s2 = (playerBadgeWeeks.s2 || {})[id] || {};
-  var season2 = Date.now() >= BADGE_SEASON2_START;
+  var season2 = isBadgeSeason2();
   el.innerHTML = season2
     ? block('Janvier – Mai 2027', s2, true)
       + '<div style="height:1px;background:var(--border);margin:4px 0 14px;"></div>'
